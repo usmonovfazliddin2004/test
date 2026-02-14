@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mohinur Vocabulary</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap');
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    body {
+      background: #0f0f14;
+      color: #fff;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    canvas#bgCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #c2a35d;
+      cursor: pointer;
+      z-index: 2;
+      position: relative;
+    }
+
+    .dashboard,
+    .module {
+      display: none;
+      padding: 2rem;
+      position: relative;
+      z-index: 2;
+    }
+
+    .active {
+      display: block;
+    }
+
+    button {
+      cursor: pointer;
+      padding: .5rem 1rem;
+      margin: .5rem;
+      border: none;
+      border-radius: 5px;
+      background: #c2a35d;
+      color: #0f0f14;
+      font-weight: 600;
+    }
+
+    .flashcard {
+      width: 220px;
+      height: 140px;
+      background: #1a1a20;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 1rem auto;
+      font-size: 1.2rem;
+      border-radius: 10px;
+      perspective: 1000px;
+    }
+
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      text-align: center;
+      transition: transform 0.6s;
+      transform-style: preserve-3d;
+    }
+
+    .card-inner.flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-front,
+    .card-back {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+    }
+
+    .card-back {
+      transform: rotateY(180deg);
+      background: #292932;
+      font-size: 0.9rem;
+      padding: 5px;
+    }
+
+    .gapfill input {
+      padding: .3rem;
+      border-radius: 5px;
+      border: none;
+      width: 150px;
+    }
+
+    .feedback {
+      margin-top: 1rem;
+      font-weight: 600;
+    }
+
+    .result {
+      margin-top: 1rem;
+      font-weight: 700;
+      color: #c2a35d;
+    }
+
+    .audio-btn {
+      margin-left: 10px;
+      background: #292932;
+      color: #c2a35d;
+      padding: .2rem .5rem;
+      border-radius: 5px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <canvas id="bgCanvas"></canvas>
+
+  <header id="logo">Mohinur</header>
+
+  <div id="onboarding" class="active"
+    style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;backdrop-filter:blur(8px);">
+    <h1>Welcome! Enter your name:</h1>
+    <input type="text" id="username" placeholder="Your name"
+      style="padding:.5rem;border-radius:5px;border:none;margin-top:1rem;">
+    <button onclick="startApp()">Start</button>
+  </div>
+
+  <div id="dashboard" class="dashboard">
+    <h2 id="welcome"></h2>
+    <button onclick="showModule('flashcards')">3D Flashcards</button>
+    <button onclick="showModule('gapfill')">Sentence Fill</button>
+    <button onclick="showModule('quiz')">The Trial</button>
+  </div>
+
+  <div id="flashcards" class="module">
+    <h2>Flashcards</h2>
+    <div class="flashcard" onclick="flipCard()">
+      <div class="card-inner" id="card-inner">
+        <div class="card-front" id="card-front"></div>
+        <div class="card-back" id="card-back"></div>
+      </div>
+    </div>
+    <button onclick="nextCard()">Next Card</button>
+    <button onclick="showDashboard()">Back to Dashboard</button>
+  </div>
+
+  <div id="gapfill" class="module">
+    <h2>Sentence Fill</h2>
+    <div class="gapfill">
+      <p id="sentence"></p>
+      <input type="text" id="gapInput">
+      <button onclick="checkGap()">Submit</button>
+      <div class="feedback" id="gapFeedback"></div>
+      <div class="result" id="gapResult"></div>
+    </div>
+    <button onclick="showDashboard()">Back to Dashboard</button>
+  </div>
+
+  <div id="quiz" class="module">
+    <h2>The Trial</h2>
+    <p id="quizQuestion"></p>
+    <div id="quizOptions"></div>
+    <div class="feedback" id="quizFeedback"></div>
+    <div class="result" id="quizResult"></div>
+    <button onclick="nextQuiz()">Next Question</button>
+    <button onclick="showDashboard()">Back to Dashboard</button>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+  <script>
+    // --- 3D Background ---
+    const canvas = document.getElementById('bgCanvas');
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    const geometry = new THREE.IcosahedronGeometry(2, 0);
+    const material = new THREE.MeshBasicMaterial({ color: 0xc2a35d, wireframe: true });
+    const icosahedron = new THREE.Mesh(geometry, material);
+    scene.add(icosahedron);
+    camera.position.z = 5;
+    function animate() {
+      requestAnimationFrame(animate);
+      icosahedron.rotation.x += 0.001;
+      icosahedron.rotation.y += 0.002;
+      renderer.render(scene, camera);
+    }
+    animate();
+    window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+
+    // --- Onboarding ---
+    let username = '';
+    document.getElementById('logo').addEventListener('click', showDashboard);
+    function startApp() {
+      username = document.getElementById('username').value.trim();
+      if (!username) { alert('Please enter your name!'); return; }
+      document.getElementById('onboarding').style.display = 'none';
+      showDashboard();
+    }
+    function showDashboard() {
+      hideAll();
+      document.getElementById('dashboard').classList.add('active');
+      document.getElementById('welcome').innerText = `Welcome, ${username}! Choose your mission:`;
+    }
+    function hideAll() {
+      document.querySelectorAll('.dashboard,.module').forEach(e => e.classList.remove('active'));
+    }
+
+    // --- Vocabulary Data ---
+    const vocab = [
+      { word: "initiatives", def: "new plans or actions intended to improve a situation or solve a problem." },
+      { word: "to replicate", def: "to copy something exactly or to do something in the same way." },
+      { word: "to comprise", def: "to consist of or to be made up of different parts." },
+      { word: "to assassinate", def: "to deliberately kill an important person, especially for political reasons." },
+      { word: "grasslands", def: "large open areas of land covered mainly with grass." },
+      { word: "entitled", def: "given a particular name or title." },
+      { word: "exploited", def: "used in a way that takes full or unfair advantage of something." },
+      { word: "commerce", def: "the activity of buying and selling goods and services." },
+      { word: "defining moment", def: "an important event that strongly influences future developments." },
+      { word: "headwaters", def: "the place where a river begins." },
+      { word: "sanctuary", def: "a place of safety and protection." },
+      { word: "imposing a ban", def: "officially establishing a rule that prohibits something." },
+      { word: "commonplace", def: "something that is ordinary or happens frequently." },
+      { word: "shoot", def: "to fire a weapon in order to kill or injure." },
+      { word: "trap", def: "to catch an animal using a device from which it cannot escape." },
+      { word: "contradictory", def: "containing ideas or statements that are opposite to each other." },
+      { word: "federal", def: "relating to the central government rather than individual states." },
+      { word: "increasingly", def: "more and more over time." },
+      { word: "setting up", def: "establishing or starting something new." },
+      { word: "charged with", def: "officially given responsibility for doing something." },
+      { word: "stake", def: "an interest or share in something, especially in its success." },
+      { word: "finances", def: "the money available to a person or organization and how it is managed." },
+      { word: "mass-produced", def: "made in large quantities, usually by machines in a factory." },
+      { word: "city-dwellers", def: "people who live in a city." },
+      { word: "a pre-eminent position", def: "the most important or leading position in a particular area." }
+    ];
+
+    // --- Audio function ---
+    function playAudio(text) {
+      const msg = new SpeechSynthesisUtterance(text);
+      msg.lang = 'en-US';
+      window.speechSynthesis.speak(msg);
+    }
+
+    // --- Flashcards ---
+    let cardIndex = 0;
+    function showModule(id) {
+      hideAll();
+      document.getElementById(id).classList.add('active');
+      if (id === 'flashcards') loadCard();
+      if (id === 'gapfill') loadGap();
+      if (id === 'quiz') loadQuiz();
+    }
+    function loadCard() {
+      const card = vocab[cardIndex];
+      document.getElementById('card-front').innerHTML = card.word + ` <button class="audio-btn" onclick="playAudio('${card.word}')">🔊</button>`;
+      document.getElementById('card-back').innerText = card.def;
+      document.getElementById('card-inner').classList.remove('flipped');
+    }
+    function flipCard() { document.getElementById('card-inner').classList.toggle('flipped'); }
+    function nextCard() { cardIndex = (cardIndex + 1) % vocab.length; loadCard(); }
+
+    // --- Gap Fill ---
+    let gapIndex = 0, gapCorrect = 0;
+    function loadGap() {
+      const card = vocab[gapIndex];
+      const sentence = card.def.replace(card.word, '___');
+      document.getElementById('sentence').innerText = sentence;
+      document.getElementById('gapInput').value = '';
+      document.getElementById('gapFeedback').innerText = '';
+      document.getElementById('gapResult').innerText = `Score: ${gapCorrect} correct so far`;
+    }
+    function checkGap() {
+      const input = document.getElementById('gapInput').value.trim();
+      const feedback = document.getElementById('gapFeedback');
+      const card = vocab[gapIndex];
+      if (input.toLowerCase() === card.word.toLowerCase()) {
+        feedback.innerText = 'Correct!'; feedback.style.color = 'lightgreen'; gapCorrect++;
+      } else { feedback.innerText = `Incorrect! Correct: ${card.word}`; feedback.style.color = 'red'; }
+      gapIndex++; if (gapIndex >= vocab.length) { feedback.innerText += `\nAll done! Total correct: ${gapCorrect}`; }
+      setTimeout(loadGap, 1500);
+    }
+
+    // --- Quiz ---
+    let quizIndex = 0, quizCorrect = 0;
+    function loadQuiz() {
+      if (quizIndex >= vocab.length) { document.getElementById('quizQuestion').innerText = `All done! Total correct: ${quizCorrect}`; document.getElementById('quizOptions').innerHTML = ''; return; }
+      const card = vocab[quizIndex];
+      document.getElementById('quizQuestion').innerText = `What is the definition of "${card.word}"?`;
+      const optsDiv = document.getElementById('quizOptions');
+      optsDiv.innerHTML = '';
+      const options = [card.def];
+      while (options.length < 4) { const rand = vocab[Math.floor(Math.random() * vocab.length)].def; if (!options.includes(rand)) options.push(rand); }
+      options.sort(() => Math.random() - 0.5);
+      options.forEach(opt => { const btn = document.createElement('button'); btn.innerText = opt; btn.onclick = () => checkQuiz(opt); optsDiv.appendChild(btn); });
+      document.getElementById('quizFeedback').innerText = ''; document.getElementById('quizResult').innerText = `Score: ${quizCorrect} correct so far`;
+    }
+    function checkQuiz(selected) {
+      const feedback = document.getElementById('quizFeedback'); const card = vocab[quizIndex];
+      if (selected === card.def) { feedback.innerText = 'Correct!'; feedback.style.color = 'lightgreen'; quizCorrect++; }
+      else { feedback.innerText = `Incorrect! Correct: ${card.def}`; feedback.style.color = 'red'; }
+      document.getElementById('quizResult').innerText = `Score: ${quizCorrect} correct so far`;
+      quizIndex++; setTimeout(loadQuiz, 1000);
+    }
+    function nextQuiz() { loadQuiz(); }
+  </script>
+</body>
+
+</html>
